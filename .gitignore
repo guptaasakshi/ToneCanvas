@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+*.pyc
+*.wav
+*.png
+data/history.csv
+.env
