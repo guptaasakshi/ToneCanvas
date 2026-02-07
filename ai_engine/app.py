@@ -14,6 +14,27 @@ from models.audio_analyzer import analyze_audio
 from models.mood_classifier import classify_mood
 from utils.recommender import recommend
 
+current_user = {"username": None}
+def login_user(username, password):
+    res = requests.post(
+        "http://127.0.0.1:8000/login",
+        json={"username": username, "password": password}
+    )
+
+    if res.status_code == 200:
+        current_user["username"] = username
+        return "✅ Login Successful", gr.update(visible=False), gr.update(visible=True)
+    return "❌ Wrong Username/Password", gr.update(), gr.update()
+
+def register_user(username, password):
+    res = requests.post(
+        "http://127.0.0.1:8000/register",
+        json={"username": username, "password": password}
+    )
+    if res.status_code == 200:
+        return "✅ Account Created. Please login."
+    return "❌ Username already exists"
+
 
 HISTORY_FILE = "data/history.csv"
 os.makedirs("data", exist_ok=True)
@@ -535,15 +556,101 @@ body::before {
     padding: 20px !important;
     color: rgba(255, 255, 255, 0.9) !important;
 }
+
+
+/* SIDEBAR */
+#sidebar {
+    position: fixed;
+    left: -260px;
+    top: 0;
+    width: 260px;
+    height: 100%;
+    background: rgba(15, 23, 42, 0.95);
+    backdrop-filter: blur(20px);
+    border-right: 1px solid rgba(139, 92, 246, 0.3);
+    padding-top: 60px;
+    transition: 0.4s;
+    z-index: 2000;
+}
+
+#sidebar a {
+    display: block;
+    padding: 15px 25px;
+    color: white;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+#menuBtn {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    font-size: 24px;
+    background: #8b5cf6;
+    color: white;
+    border: none;
+    padding: 10px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    z-index: 2100;
+}
+
 """
+
 
 # 🎨 Build the UI
 with gr.Blocks(css=custom_css, theme=gr.themes.Soft()) as demo:
     
-    # Title
-    gr.HTML("""
-    <div style="text-align: center; margin-bottom: 30px;">
-        <h1 style="background: linear-gradient(135deg, #8b5cf6, #ec4899, #06b6d4, #8b5cf6); 
+        # 🔐 LOGIN PAGE
+    with gr.Column(visible=True) as login_page:
+        gr.Markdown("# 🔐 Login to AI Emotional Music Studio")
+
+        user_box = gr.Textbox(label="Username")
+        pass_box = gr.Textbox(label="Password", type="password")
+
+        login_btn = gr.Button("Login")
+        register_btn = gr.Button("Register")
+
+        login_status = gr.Textbox(label="Status", interactive=False)
+
+    # 🎵 MUSIC PAGE (initially hidden)
+    with gr.Column(visible=False) as music_page:
+
+        gr.HTML("""
+        <button id="menuBtn">☰</button>
+
+        <div id="sidebar">
+            <a href="#" onclick="refreshHistory()">📜 History</a>
+            <a href="#" onclick="logoutUser()">🚪 Logout</a>
+            <a href="#" onclick="goLogin()">🔙 Back to Login</a>
+        </div>
+
+        <script>
+            function toggleSidebar() {
+                let sb = document.getElementById("sidebar");
+                sb.style.left = sb.style.left === "0px" ? "-260px" : "0px";
+            } 
+            document.getElementById("menuBtn").onclick = toggleSidebar;
+
+            function goLogin(){
+                window.location.reload();
+            }
+
+            function logoutUser(){
+                window.location.reload();
+            }
+
+            function refreshHistory(){
+                console.log("History refresh triggered");
+            }
+        </script>
+        """)
+
+
+        # Title
+        gr.HTML("""
+        <div style="text-align: center; margin-bottom: 30px;">
+            <h1 style="background: linear-gradient(135deg, #8b5cf6, #ec4899, #06b6d4, #8b5cf6); 
                    background-size: 300% 300%; 
                    -webkit-background-clip: text; 
                    -webkit-text-fill-color: transparent;
@@ -555,24 +662,24 @@ with gr.Blocks(css=custom_css, theme=gr.themes.Soft()) as demo:
                    letter-spacing: 2px;
                    text-shadow: 0 0 30px rgba(139, 92, 246, 0.3);">
             🎶 AI EMOTIONAL MUSIC STUDIO 🎶
-        </h1>
-        <p style="color: rgba(255, 255, 255, 0.8); font-size: 1.1em; margin-top: 10px; letter-spacing: 1px;">
-            ✨ Emotion → AI Intelligence → Your Music ✨
-        </p>
-    </div>
-    """)
+            </h1>
+            <p style="color: rgba(255, 255, 255, 0.8); font-size: 1.1em; margin-top: 10px; letter-spacing: 1px;">
+                ✨ Emotion → AI Intelligence → Your Music ✨
+            </p>
+        </div>
+        """)
     
-    with gr.Row():
-        with gr.Column(scale=2):
+        with gr.Row():
+            with gr.Column(scale=2):
             # Input Section
-            gr.HTML("<h3 style='color: rgba(255, 255, 255, 0.95); margin-bottom: 20px;'>🎭 Express Your Feelings</h3>")
+                gr.HTML("<h3 style='color: rgba(255, 255, 255, 0.95); margin-bottom: 20px;'>🎭 Express Your Feelings</h3>")
             
-            prompt_input = gr.Textbox(
-                label="💭 Describe Your Emotions",
-                placeholder="e.g., I feel calm but a little nostalgic, like watching sunset over mountains...",
-                lines=4,
-                elem_classes="glass-card"
-            )
+                prompt_input = gr.Textbox(
+                    label="💭 Describe Your Emotions",
+                    placeholder="e.g., I feel calm but a little nostalgic, like watching sunset over mountains...",
+                    lines=4,
+                    elem_classes="glass-card"
+                )
             
             with gr.Row():
                 mood_dropdown = gr.Dropdown(
@@ -629,71 +736,71 @@ with gr.Blocks(css=custom_css, theme=gr.themes.Soft()) as demo:
             refresh_btn.click(load_history, outputs=history_box)
 
     
-    # Loading Status
-    gr.HTML("<br>")
-    status_text = gr.HTML("")
+        # Loading Status
+        gr.HTML("<br>")
+        status_text = gr.HTML("")
     
-    # Output Section
-    gr.HTML("""
-    <div style='margin: 30px 0;'>
-        <h3 style='color: rgba(255, 255, 255, 0.95); margin-bottom: 20px;'>🎵 Your Generated Music</h3>
-    </div>
-    """)
+        # Output Section
+        gr.HTML("""
+        <div style='margin: 30px 0;'>
+            <h3 style='color: rgba(255, 255, 255, 0.95); margin-bottom: 20px;'>🎵 Your Generated Music</h3>
+        </div>
+        """)
     
-    with gr.Row():
-        audio_output = gr.Audio(
-            label="🎵 Full Music Track",
-            elem_classes="glass-card",
-            type="filepath"
-        )
-        melody_output = gr.Audio(
-            label="🎹 Melody Only",
-            elem_classes="glass-card",
-            type="filepath"
-        )
-        beat_output = gr.Audio(
-            label="🥁 Beats Only",
-            elem_classes="glass-card",
-            type="filepath"
-        )
+        with gr.Row():
+            audio_output = gr.Audio(
+                label="🎵 Full Music Track",
+                elem_classes="glass-card",
+                type="filepath"
+            )
+            melody_output = gr.Audio(
+                label="🎹 Melody Only",
+                elem_classes="glass-card",
+                type="filepath"
+            )
+            beat_output = gr.Audio(
+                label="🥁 Beats Only",
+                elem_classes="glass-card",
+                type="filepath"
+            )
     
-    gr.HTML("<br>")
+        gr.HTML("<br>")
     
-    with gr.Row():
-        waveform_output = gr.Image(
-            label="📊 AI Waveform Analysis",
-            elem_classes="glass-card"
-        )
+        with gr.Row():
+            waveform_output = gr.Image(
+                label="📊 AI Waveform Analysis",
+                elem_classes="glass-card"
+            )
         
-        info_output = gr.Textbox(
-            label="📈 AI Analysis Report",
-            lines=12,
-            interactive=False,
-            elem_classes="glass-card"
-        )
+            info_output = gr.Textbox(
+                label="📈 AI Analysis Report",
+                lines=12,
+                interactive=False,
+                elem_classes="glass-card"
+            )
     
-    # Footer
-    gr.HTML("""
-    <div style='margin-top: 40px; padding: 20px; text-align: center; 
-                border-top: 1px solid rgba(165, 139, 250, 0.2);'>
-        <p style='color: rgba(255, 255, 255, 0.7); font-size: 0.9em;'>
-            🎨 Made with ❤️ using Advanced AI + Emotion Intelligence<br>
-            Your emotions deserve beautiful music ✨
-        </p>
-    </div>
-    """)
+        # Footer
+        gr.HTML("""
+            <div style='margin-top: 40px; padding: 20px; text-align: center; 
+                    border-top: 1px solid rgba(165, 139, 250, 0.2);'>
+            <p style='color: rgba(255, 255, 255, 0.7); font-size: 0.9em;'>
+                🎨 Made with ❤️ using Advanced AI + Emotion Intelligence<br>
+                Your emotions deserve beautiful music ✨
+            </p>
+            </div>
+        """)
     
-    # Click Handler with Status Updates
-    def generate_with_status(prompt, mood, genre, duration):
-        yield "🔍 Analyzing your emotions...", None, None, None, None, None
-        yield "🎼 Designing melody pattern...", None, None, None, None, None
-        yield "🥁 Adding rhythm structure...", None, None, None, None, None
-        yield "🎧 Finalizing mix...", None, None, None, None, None
+        # Click Handler with Status Updates
+        def generate_with_status(prompt, mood, genre, duration):
+            yield "🔍 Analyzing your emotions...", None, None, None, None, None
+            yield "🎼 Designing melody pattern...", None, None, None, None, None
+            yield "🥁 Adding rhythm structure...", None, None, None, None, None
+            yield "🎧 Finalizing mix...", None, None, None, None, None
         
-        # Run actual generation
-        audio, melody, beat, waveform, info = process(prompt, mood, genre, duration)
+            # Run actual generation
+            audio, melody, beat, waveform, info = process(prompt, mood, genre, duration)
         
-        yield f"""
+            yield f"""
         <div style='background: rgba(34, 197, 94, 0.2); 
                     border: 2px solid rgba(34, 197, 94, 0.5);
                     border-radius: 15px;
@@ -705,10 +812,22 @@ with gr.Blocks(css=custom_css, theme=gr.themes.Soft()) as demo:
         </div>
         """, audio, melody, beat, waveform, info
     
-    submit_btn.click(
-        generate_with_status,
-        inputs=[prompt_input, mood_dropdown, genre_dropdown, duration_slider],
-        outputs=[status_text, audio_output, melody_output, beat_output, waveform_output, info_output]
+        submit_btn.click(
+            generate_with_status,
+            inputs=[prompt_input, mood_dropdown, genre_dropdown, duration_slider],
+            outputs=[status_text, audio_output, melody_output, beat_output, waveform_output, info_output]
+        )
+
+    login_btn.click(
+        login_user,
+        inputs=[user_box, pass_box],
+        outputs=[login_status, login_page, music_page]
+    )
+
+    register_btn.click(
+        register_user,
+        inputs=[user_box, pass_box],
+        outputs=[login_status]
     )
 
 
@@ -718,4 +837,4 @@ if __name__ == "__main__":
         theme=gr.themes.Soft(primary_hue="purple"),
         share=False,
         show_error=True
-    )
+    ) 
